@@ -84,7 +84,7 @@ def test_adopting_needs_a_document_and_a_known_file(client, seeded):
 @pytest.mark.parametrize(
     ("name", "looks"),
     [
-        ("Kai_Waddington_Resume.pdf", True),
+        ("Alex_Morgan_Resume.pdf", True),
         ("Resume_2026.pdf", True),
         ("Curriculum_Vitae.pdf", True),
         ("CV2026.pdf", True),
