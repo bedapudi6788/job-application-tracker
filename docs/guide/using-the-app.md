@@ -234,6 +234,12 @@ The **board** shows a column per stage. Drag a card to move it; the usual next s
 highlighted while you drag. Closed stages (Rejected, Withdrawn…) are hidden unless you
 switch on *Show closed stages*, but appear while you drag so you can drop a card on them. Cards show the current interview round.
 
+**Moving to Rejected** asks for their feedback first, wherever you do it (a drop on the board, or
+*Move to…* on the quick view or the application's page). It's optional: leave it empty if they said
+nothing. The application only moves when you press **Move to Rejected**; **Cancel** leaves it where
+it was. The feedback then shows on the application, where you can add or change it any time (see
+[An application's page](#an-applications-page)).
+
 The list's *Route* column and each board card name the application's recruiter. Through an agency,
 the list shows "Alex Morgan · Northwind Talent" and the card "Alex Morgan". Applied directly
 with an in-house recruiter who reached out, the list and the company's page show "Direct · Riley
@@ -269,6 +275,10 @@ Everything about one application:
 - **Move to…**, **Undo last move**, and its stage, current round and tags.
 - **Route**: how it came about (through a recruiter at an agency, directly, a referral), with
   the recruiter, agency or company linked to their page.
+- **Rejection feedback**: what they said when they turned you down, as you wrote it. **Edit**
+  changes it (save it empty to clear it), and **Add** puts some in if you had none at the time. It
+  shows on a rejected application, and stays if you undo the rejection or the application is
+  reopened; rejected again, the box starts with it. The quick view shows it too.
 - **At a glance**: what this application needs, by the same rules as
   [Today](#today-home) (a reply to read, to-dos due by today or undated, an offer to
   answer in the next two weeks, a round waiting for an outcome, a follow-up due, gone quiet,

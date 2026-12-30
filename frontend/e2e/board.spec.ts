@@ -238,9 +238,37 @@ test.describe("dragging with the mouse", () => {
     await addCard(page, request, "Drag Closed Ltd", "Drag Closed");
     await expect(column(page, "Rejected")).toBeHidden();
     await drag(page, card(page, "Drag Closed Ltd", "Drag Closed"), "Rejected", "Drag Closed Ltd");
+    await settled(page); // the board ignores clicks for a moment after a drop
+    await page.getByRole("dialog").getByRole("button", { name: "Move to Rejected" }).click();
     await expect(page.getByText("Drag Closed Ltd moved to Rejected")).toBeVisible();
     await expect.poll(() => stageOf(request, "Drag Closed")).toBe("rejected");
     await expect(card(page, "Drag Closed Ltd", "Drag Closed")).toBeHidden();
+  });
+
+  test("dropping on Rejected asks for their feedback, and Cancel leaves the card where it was", async ({
+    page,
+    request,
+  }) => {
+    await addCard(page, request, "Drag Feedback Ltd", "Drag Feedback");
+    const moves = watchMoves(page);
+    const dialog = page.getByRole("dialog", { name: "Move to Rejected" });
+    await drag(page, card(page, "Drag Feedback Ltd", "Drag Feedback"), "Rejected", "Drag Feedback Ltd");
+    await dialog.getByLabel("Their feedback (optional)").fill("Never mind");
+    await settled(page); // the board ignores clicks for a moment after a drop
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(column(page, "Applied").getByLabel("Drag Feedback Ltd: Drag Feedback")).toBeVisible();
+    expect(moves).toEqual([]);
+
+    await drag(page, card(page, "Drag Feedback Ltd", "Drag Feedback"), "Rejected", "Drag Feedback Ltd");
+    await dialog.getByLabel("Their feedback (optional)").fill("Wanted more Go.");
+    await settled(page);
+    await dialog.getByRole("button", { name: "Move to Rejected" }).click();
+    await expect(page.getByText("Drag Feedback Ltd moved to Rejected")).toBeVisible();
+    await expect.poll(() => stageOf(request, "Drag Feedback")).toBe("rejected");
+    await page.getByLabel("Show closed stages").check({ force: true });
+    await card(page, "Drag Feedback Ltd", "Drag Feedback").click();
+    await expect(page.getByRole("dialog").getByText("Wanted more Go.")).toBeVisible();
   });
 
   test("a short drag that comes back to its own column doesn't open the card", async ({ page, request }) => {
@@ -286,7 +314,12 @@ test.describe("at a normal window width", () => {
     await expect(said(page)).toContainText(/Drag Far Ltd is over (Rejected|Withdrawn|Ghosted)\./, {
       timeout: 15_000,
     });
+    const onRejected = (await said(page).textContent())?.includes("is over Rejected");
     await page.mouse.up();
+    if (onRejected) {
+      await settled(page); // the board ignores clicks for a moment after a drop
+      await page.getByRole("dialog").getByRole("button", { name: "Move to Rejected" }).click();
+    }
     await expect.poll(() => stageOf(request, "Drag Far")).toMatch(/rejected|withdrawn|ghosted/);
   });
 });
@@ -317,6 +350,26 @@ test.describe("dragging with the keyboard", () => {
     await page.keyboard.press("Space");
     await expect(said(page)).toContainText("Key Move Ltd dropped on Screen.");
     await expect.poll(() => stageOf(request, "Key Move")).toBe("screen");
+  });
+});
+
+test.describe("dropping on Rejected with the keyboard", () => {
+  test("the feedback box has the focus, ready to type in", async ({ page, request }) => {
+    // From nearby: the arrow keys carry a card a little at a time.
+    await addCard(page, request, "Key Reject Ltd", "Key Reject", "accepted");
+    await page.getByLabel("Show closed stages").check({ force: true });
+    await card(page, "Key Reject Ltd", "Key Reject").focus();
+    await page.keyboard.press("Space");
+    await expect(async () => {
+      await page.keyboard.press("ArrowRight");
+      await expect(said(page)).toContainText("Key Reject Ltd is over Rejected.", { timeout: 100 });
+    }).toPass({ timeout: 15_000 });
+    await page.keyboard.press("Space");
+    const box = page.getByLabel("Their feedback (optional)");
+    await expect(box).toBeFocused();
+    await settled(page);
+    await expect(box).toBeFocused(); // the board didn't take it back for the card
+    await expect(box).toHaveValue("");
   });
 });
 

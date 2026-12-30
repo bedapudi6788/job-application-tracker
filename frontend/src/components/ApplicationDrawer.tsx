@@ -47,6 +47,7 @@ import { ago, formatDate, formatDateTime } from "../utils/time";
 import { AtAGlance } from "./AtAGlance";
 import { DuplicateWarning } from "./DuplicateWarning";
 import { RoundBadge } from "./Interviews";
+import { REJECTED, RejectionFeedbackCard, RejectModal } from "./RejectionFeedback";
 import { RescheduleButton } from "./Reschedule";
 import { StageBadge } from "./StageBadge";
 import { ApplicationWaiting } from "./Waiting";
@@ -145,9 +146,11 @@ function LogActivity({ id }: { id: string }) {
 export function ApplicationSummary({
   app,
   canReschedule = false, // for the quick view: the application's page has it on each round
+  onDialog,
 }: {
   app: ApplicationDetail;
   canReschedule?: boolean;
+  onDialog?: (open: boolean) => void;
 }) {
   const { t } = useTranslation("applications");
   const { data: workflow } = useWorkflow();
@@ -155,13 +158,18 @@ export function ApplicationSummary({
   const names = new Map([...stages.values()].map((s) => [s.id, s.name]));
   const move = useMoveApplication();
   const undo = useUndoMove();
+  const [rejecting, setRejecting] = useState(false);
   // Usual next stages first; with any-to-any moves, every other stage follows.
   const usual = app.allowed_next.filter((id) => app.suggested_next.includes(id));
   const others = app.allowed_next.filter((id) => !app.suggested_next.includes(id));
   const moveItem = (stageId: string) => (
     <Menu.Item
       key={stageId}
-      onClick={() => move.mutate({ id: app.id, to_stage: stageId, stageName: names.get(stageId) })}
+      onClick={() =>
+        stageId === REJECTED
+          ? setRejecting(true) // asks for their feedback first
+          : move.mutate({ id: app.id, to_stage: stageId, stageName: names.get(stageId) })
+      }
     >
       {stageName({ id: stageId, name: names.get(stageId) ?? stageId })}
     </Menu.Item>
@@ -238,6 +246,14 @@ export function ApplicationSummary({
           <ApplicationWaiting id={app.id} since={app.awaiting_reply_since} toRead={app.reply_to_read_since} />
         )}
       </Group>
+      {rejecting && (
+        <RejectModal
+          app={app}
+          stage={names.get(REJECTED) ?? REJECTED}
+          onClose={() => setRejecting(false)}
+          onDialog={onDialog}
+        />
+      )}
       <Stack gap={4}>
         <Text size="sm">
           <Trans t={t} i18nKey="summary.route" components={{ b: <b />, route: <RouteLine app={app} /> }} />
@@ -320,15 +336,24 @@ export { LogActivity };
 export function ApplicationDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const { t } = useTranslation("applications");
   const { data: app, isLoading, isError, error } = useApplication(id);
+  const [asking, setAsking] = useState(false); // for rejection feedback, in a dialog on top
   return (
-    <Drawer opened={!!id} onClose={onClose} position="right" size="lg" title={t("summary.drawerTitle")}>
+    <Drawer
+      opened={!!id}
+      onClose={onClose}
+      closeOnEscape={!asking}
+      position="right"
+      size="lg"
+      title={t("summary.drawerTitle")}
+    >
       {isError ? (
         <ApplicationLoadError error={error} />
       ) : isLoading || !app ? (
         <Loader />
       ) : (
         <Stack>
-          <ApplicationSummary app={app} canReschedule />
+          <ApplicationSummary app={app} canReschedule onDialog={setAsking} />
+          <RejectionFeedbackCard key={app.id} app={app} onDialog={setAsking} />
           <AtAGlance app={app} />
           <Button
             component={Link}

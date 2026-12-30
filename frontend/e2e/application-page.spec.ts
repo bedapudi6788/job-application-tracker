@@ -16,6 +16,7 @@ interface Detail {
   awaiting_reply_since: string | null;
   reply_to_read_since: string | null;
   can_undo: boolean;
+  rejection_feedback: string | null;
   contacts: { contact_id: string; relation: string }[];
   documents: { document_name: string; version_label: string; sent_on: string | null }[];
   events: { kind: string; summary: string | null }[];
@@ -162,6 +163,93 @@ test.describe("moving it", () => {
     await expect(page.locator(".mantine-Badge-root", { hasText: "Applied" }).first()).toBeVisible();
     await expect(page.locator(".mantine-Badge-root", { hasText: "Screen" })).toHaveCount(0);
     await expect(card(page, "Timeline").getByText("Applied → Screen")).toBeHidden();
+  });
+});
+
+test.describe("rejection feedback", () => {
+  const dialog = (page: Page, name: string) => page.getByRole("dialog", { name });
+
+  test("asked for on the move, shown as written, then edited and cleared", async ({ page, request }) => {
+    const app = await openNew(page, request);
+    await expect(card(page, "Rejection feedback")).toBeHidden();
+    await move(page, "Rejected");
+    const asking = dialog(page, "Move to Rejected");
+    await expect(asking.getByLabel("Their feedback (optional)")).toBeFocused();
+    expect((await app.read()).stage).toBe("applied"); // nothing's saved yet
+    await asking.getByLabel("Their feedback (optional)").fill("Strong design round.\n\nWanted more Go.");
+    await asking.getByRole("button", { name: "Move to Rejected" }).click();
+    await expect(asking).toBeHidden();
+    expect(await app.read()).toMatchObject({
+      stage: "rejected",
+      rejection_feedback: "Strong design round.\n\nWanted more Go.",
+    });
+    const shown = card(page, "Rejection feedback");
+    await expect(shown).toContainText("Wanted more Go.");
+
+    await page.reload();
+    await shown.getByRole("button", { name: "Edit rejection feedback" }).click();
+    const editing = dialog(page, "Edit rejection feedback");
+    await expect(editing.getByLabel("Their feedback")).toHaveValue("Strong design round.\n\nWanted more Go.");
+    await editing.getByLabel("Their feedback").fill("Went with someone local.");
+    await editing.getByRole("button", { name: "Save" }).click();
+    await expect(shown).toContainText("Went with someone local.");
+    expect((await app.read()).rejection_feedback).toBe("Went with someone local.");
+
+    await shown.getByRole("button", { name: "Edit rejection feedback" }).click();
+    await editing.getByLabel("Their feedback").fill("");
+    await editing.getByRole("button", { name: "Save" }).click();
+    await expect(shown).toContainText("Nothing added yet.");
+    expect((await app.read()).rejection_feedback).toBeNull();
+  });
+
+  test("it can be left empty, and added later", async ({ page, request }) => {
+    const app = await openNew(page, request);
+    await move(page, "Rejected");
+    await dialog(page, "Move to Rejected").getByRole("button", { name: "Move to Rejected" }).click();
+    await expect.poll(async () => (await app.read()).stage).toBe("rejected");
+    await page.getByRole("button", { name: "Add rejection feedback" }).click();
+    const adding = dialog(page, "Add rejection feedback");
+    await adding.getByLabel("Their feedback").fill("They wrote back a week later.");
+    await adding.getByRole("button", { name: "Save" }).click();
+    await expect(card(page, "Rejection feedback")).toContainText("They wrote back a week later.");
+  });
+
+  test("Cancel moves nothing, and a failed move keeps what you typed", async ({
+    page,
+    request,
+    problems,
+  }) => {
+    problems.allow(/\/move/);
+    const app = await openNew(page, request);
+    await move(page, "Rejected");
+    const asking = dialog(page, "Move to Rejected");
+    await asking.getByRole("button", { name: "Cancel" }).click();
+    await expect(asking).toBeHidden();
+    await page.route("**/move", (route) =>
+      route.fulfill({ status: 500, json: { detail: "Server says no" } }),
+    );
+    await move(page, "Rejected");
+    await asking.getByLabel("Their feedback (optional)").fill("Long and careful words");
+    await asking.getByRole("button", { name: "Move to Rejected" }).click();
+    await expect(page.getByText("That didn't work")).toBeVisible();
+    await expect(asking.getByLabel("Their feedback (optional)")).toHaveValue("Long and careful words");
+    expect((await app.read()).stage).toBe("applied");
+  });
+
+  test("Escape in the quick view's dialog closes the dialog, not the quick view", async ({
+    page,
+    request,
+  }) => {
+    const app = await openNew(page, request);
+    await page.goto("/applications?view=list");
+    await page.getByRole("row", { name: `Open ${app.role} at ${app.company}` }).click();
+    const drawer = page.getByRole("dialog", { name: "Application" });
+    await expect(drawer.getByRole("heading", { name: app.role })).toBeVisible();
+    await move(page, "Rejected");
+    await expect(page.getByLabel("Their feedback (optional)")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Their feedback (optional)")).toBeHidden();
+    await expect(drawer.getByRole("heading", { name: app.role })).toBeVisible();
   });
 });
 

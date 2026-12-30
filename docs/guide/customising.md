@@ -104,6 +104,9 @@ first, then outcomes.
 [Every application starts at Interested](using-the-app.md#applications-list-and-board)), so
 make it the first stage you track. Changing `initial` later doesn't rewrite past history.
 
+**Rejection feedback** goes with the stage whose `id` is `rejected`, whatever its name. Without a
+stage with that id, moving an application never asks for feedback.
+
 **Removing a stage** that applications are still in doesn't lose them: they keep their old
 stage. With `transitions = "any"` you can move them on as usual. With strict transitions
 they'd be stuck there, so move them to a stage you're keeping *before* you remove it. (A

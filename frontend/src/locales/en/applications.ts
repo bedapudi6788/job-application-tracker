@@ -107,6 +107,24 @@ export default {
     directly: "Applied directly",
     directlyVia: "Directly, via <person/> at <company/>",
   },
+  // What they said when they turned you down: asked for on a move to Rejected, then shown on the
+  // application. {{stage}} is the stage's name, "Rejected" unless it's been renamed.
+  rejection: {
+    title: "Rejection feedback",
+    moveTitle: "Move to {{stage}}",
+    move: "Move to {{stage}}",
+    where: "{{company}} · {{role}}",
+    label: "Their feedback",
+    // On the move itself, where you can leave it empty.
+    labelOptional: "Their feedback (optional)",
+    placeholder: "What did they say?",
+    none: "Nothing added yet.",
+    // The card's button, and its name for screen readers and the dialog's title.
+    addAction: "Add",
+    add: "Add rejection feedback",
+    editAction: "Edit",
+    edit: "Edit rejection feedback",
+  },
   log: {
     title: "Log activity",
     kinds: {
