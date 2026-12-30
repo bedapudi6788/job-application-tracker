@@ -250,6 +250,17 @@ test.describe("rejection feedback", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByLabel("Their feedback (optional)")).toBeHidden();
     await expect(drawer.getByRole("heading", { name: app.role })).toBeVisible();
+    // The same from Add, once it's rejected.
+    await request.post(`/api/v1/applications/${app.id}/move`, { data: { to_stage: "rejected" } });
+    await page.reload();
+    await page.getByRole("row", { name: `Open ${app.role} at ${app.company}` }).click();
+    await drawer.getByRole("button", { name: "Add rejection feedback" }).click();
+    await expect(page.getByLabel("Their feedback")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Their feedback")).toBeHidden();
+    await expect(drawer.getByRole("heading", { name: app.role })).toBeVisible();
+    await page.keyboard.press("Escape"); // and then the quick view's own
+    await expect(drawer).toBeHidden();
   });
 });
 

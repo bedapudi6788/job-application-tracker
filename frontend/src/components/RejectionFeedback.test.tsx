@@ -51,7 +51,10 @@ async function openMove(stage = "Rejected") {
 
 const sent = (calls: ReturnType<typeof mockApi>, path: string) => calls.find((c) => c.path === path)?.body;
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("moving to Rejected", () => {
   it("sends the feedback as written, once confirmed", async () => {
@@ -113,4 +116,25 @@ describe("the feedback on an application", () => {
     await waitFor(() => expect(sent(calls, FEEDBACK)).toEqual({ feedback: "Edited" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
+
+  it("keeps what you're typing when a refresh fails", async () => {
+    const app = detail({ stage: "rejected", rejection_feedback: null });
+    show(app);
+    fireEvent.click(await screen.findByRole("button", { name: "Add rejection feedback" }));
+    const box = within(await screen.findByRole("dialog")).getByLabelText("Their feedback");
+    fireEvent.change(box, { target: { value: "Half written" } });
+    let refused = 0;
+    vi.stubGlobal("fetch", async () => {
+      refused += 1;
+      throw new TypeError("Failed to fetch");
+    });
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now + 60_000); // it's stale by now
+    window.dispatchEvent(new Event("visibilitychange")); // back from your email
+    await waitFor(() => expect(refused).toBeGreaterThan(0));
+    // Past the retries (1, 2 and 4 seconds), when the refresh gives up.
+    await new Promise((done) => setTimeout(done, 7_500));
+    expect(box).toBeInTheDocument();
+    expect(box).toHaveValue("Half written");
+  }, 15_000);
 });

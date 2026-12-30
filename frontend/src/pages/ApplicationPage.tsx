@@ -291,7 +291,8 @@ export function ApplicationPage() {
           />
         )}
       </Group>
-      {isError ? (
+      {/* Only with nothing to show: a refresh that fails mustn't take away what you were typing. */}
+      {isError && !app ? (
         <ApplicationLoadError error={error} />
       ) : isLoading || !app ? (
         <Loader />

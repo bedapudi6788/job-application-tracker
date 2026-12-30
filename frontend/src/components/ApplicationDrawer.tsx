@@ -346,7 +346,8 @@ export function ApplicationDrawer({ id, onClose }: { id: string | null; onClose:
       size="lg"
       title={t("summary.drawerTitle")}
     >
-      {isError ? (
+      {/* Only with nothing to show: a refresh that fails mustn't take away what you were typing. */}
+      {isError && !app ? (
         <ApplicationLoadError error={error} />
       ) : isLoading || !app ? (
         <Loader />
